@@ -662,48 +662,65 @@ elif page == "ABC Requirements":
 
         st.info("No requirements have been added yet.")
 
+    
     for i, req in enumerate(st.session_state.requirements):
-
         saved_action = req.get("action", req.get("actor", ""))
+        requirement_id = req.get("id", f"REQ_{i}")
 
-        with st.expander(f"{req.get('id', 'REQ')} — {saved_action[:65]}"):
-
+        with st.expander(f"{requirement_id} — {saved_action[:65]}"):
             with st.form(f"edit_requirement_{i}"):
-
                 a = st.text_area("A – Action", value=saved_action)
-
                 b = st.text_area("B – Behavior", value=req.get("behavior", ""))
-
                 c = st.text_area("C – Constraint", value=req.get("constraint", ""))
-
                 update = st.form_submit_button("Save Changes")
 
             if update:
-
                 if not all(x.strip() for x in (a, b, c)):
-
                     st.error("Please complete all three ABC fields.")
-
+                elif len(a + b + c) > 2000:
+                    st.error("The requirement is too long. Please shorten it.")
                 else:
-
                     req.update({
-
-                        "action": a.strip(), "behavior": b.strip(),
-
+                        "action": a.strip(),
+                        "behavior": b.strip(),
                         "constraint": c.strip(),
-
                         "description": make_description(a, b, c),
-
                     })
-
                     req.pop("actor", None)
-
                     req.pop("_legacy_abc_migration", None)
-
                     save_data()
-
                     st.success("Requirement updated.")
+                    st.rerun()
 
+            delete_key = f"confirm_delete_{requirement_id}"
+
+            if st.button("Delete Requirement", key=f"delete_{requirement_id}"):
+                st.session_state[delete_key] = True
+
+            if st.session_state.get(delete_key):
+                st.warning(
+                    "Are you sure? This will also delete all test cases "
+                    "linked to this requirement."
+                )
+
+                if st.button("Yes, Delete", key=f"confirm_{requirement_id}"):
+                    st.session_state.requirements = [
+                        r for r in st.session_state.requirements
+                        if r.get("id") != requirement_id
+                    ]
+
+                    st.session_state.test_cases = [
+                        case for case in st.session_state.test_cases
+                        if case.get("requirement_id") != requirement_id
+                    ]
+
+                    st.session_state.pop(delete_key, None)
+                    save_data()
+                    st.success("Requirement and linked test cases deleted.")
+                    st.rerun()
+
+                if st.button("Cancel", key=f"cancel_{requirement_id}"):
+                    st.session_state.pop(delete_key, None)
                     st.rerun()
 
 # ---------------- AI / RULE-BASED GENERATION ----------------
